@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Gem Drop</title>
+<style>
+  :root { --bg1:#1a1033; --bg2:#0b1a3a; --panel:rgba(255,255,255,.07); --text:#f3f0ff; --muted:#b9b2d9; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; min-height:100%; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color:var(--text);
+    background: radial-gradient(ellipse at top, #3a1f6e 0%, var(--bg1) 45%, var(--bg2) 100%) fixed;
+    display:flex; flex-direction:column; align-items:center;
+    padding:16px 12px 24px; touch-action:manipulation; user-select:none; -webkit-user-select:none;
+  }
+  h1 { margin:4px 0 12px; font-size:26px; letter-spacing:.5px; font-weight:800;
+       background:linear-gradient(90deg,#ff7aa2,#ffd166,#7ee0a1,#74c0fc,#c792ea);
+       -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .wrap { width:min(94vw, 480px); }
+  .stats { display:flex; gap:10px; margin-bottom:12px; }
+  .stat { flex:1; background:var(--panel); border-radius:14px; padding:8px 12px; text-align:center; }
+  .stat .lbl { font-size:11px; text-transform:uppercase; letter-spacing:1px; color:var(--muted); }
+  .stat .val { font-size:22px; font-weight:800; font-variant-numeric:tabular-nums; }
+  #board {
+    position:relative; width:100%; aspect-ratio:1; border-radius:18px; overflow:hidden;
+    background:
+      repeating-conic-gradient(rgba(255,255,255,.06) 0 25%, rgba(255,255,255,.02) 0 50%) 0 0 / 25% 25%,
+      rgba(0,0,0,.25);
+    box-shadow: 0 10px 40px rgba(0,0,0,.45), inset 0 0 0 1px rgba(255,255,255,.08);
+    touch-action:none;
+  }
+  .tile { position:absolute; top:0; left:0; width:12.5%; height:12.5%;
+          transition: transform .22s cubic-bezier(.3,.7,.4,1); will-change:transform; }
+  .tile svg { width:84%; height:84%; margin:8%; display:block; overflow:visible;
+              transition: transform .2s, opacity .2s, filter .2s;
+              filter: drop-shadow(0 3px 3px rgba(0,0,0,.35)); }
+  .tile.fall { transition: transform .32s cubic-bezier(.5,0,.6,1.25); }
+  .tile.special svg { animation: glow 1s ease-in-out infinite alternate; }
+  @keyframes glow { to { filter: drop-shadow(0 0 7px rgba(255,255,255,.85)); } }
+  .spin { transform-origin:50% 50%; transform-box:view-box; animation: spin 3s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .tile.sel svg { transform:scale(1.15); filter: drop-shadow(0 0 8px rgba(255,255,255,.9)); }
+  .tile.pop svg { transform:scale(0) rotate(45deg); opacity:0; animation:none; }
+  .tile.hint svg { animation: pulse .7s ease-in-out infinite alternate; }
+  @keyframes pulse { to { transform:scale(1.18); filter: drop-shadow(0 0 10px #fff); } }
+  .tile.born svg { animation: born .35s ease-out; }
+  @keyframes born { from { transform:scale(1.8); opacity:.2; } }
+
+  .fx { position:absolute; pointer-events:none; z-index:5; }
+  .beam-h { left:0; width:100%; height:12.5%;
+            background:linear-gradient(transparent, rgba(255,255,255,.95), transparent);
+            animation: beamh .45s ease-out forwards; }
+  .beam-v { top:0; height:100%; width:12.5%;
+            background:linear-gradient(90deg, transparent, rgba(255,255,255,.95), transparent);
+            animation: beamv .45s ease-out forwards; }
+  @keyframes beamh { from { transform:scaleX(0); opacity:1; } to { transform:scaleX(1); opacity:0; } }
+  @keyframes beamv { from { transform:scaleY(0); opacity:1; } to { transform:scaleY(1); opacity:0; } }
+  .boom { border-radius:50%;
+          background:radial-gradient(circle, #fff 0%, rgba(255,210,90,.85) 35%, rgba(255,90,60,.4) 60%, transparent 72%);
+          animation: boom .45s ease-out forwards; }
+  @keyframes boom { from { transform:scale(.3); opacity:1; } to { transform:scale(1.35); opacity:0; } }
+  .flash { inset:0; background:radial-gradient(circle, rgba(255,255,255,.85), rgba(200,150,255,.4));
+           animation: fade .55s ease-out forwards; }
+  @keyframes fade { from { opacity:1; } to { opacity:0; } }
+
+  .popup { position:absolute; left:50%; top:45%; transform:translate(-50%,-50%); pointer-events:none; z-index:6;
+           font-weight:900; font-size:28px; text-shadow:0 2px 10px rgba(0,0,0,.7); white-space:nowrap;
+           animation: rise 1s ease-out forwards; }
+  @keyframes rise { 0%{opacity:0; transform:translate(-50%,-30%) scale(.7);} 20%{opacity:1; transform:translate(-50%,-50%) scale(1.1);} 100%{opacity:0; transform:translate(-50%,-140%) scale(1);} }
+  .buttons { display:flex; gap:10px; margin-top:14px; }
+  button { flex:1; border:0; border-radius:14px; padding:13px; font-size:16px; font-weight:700; color:var(--text);
+           background:var(--panel); box-shadow: inset 0 0 0 1px rgba(255,255,255,.12); cursor:pointer; }
+  button:active { transform:scale(.97); }
+  button.primary { background:linear-gradient(135deg,#7b2cbf,#c9184a); box-shadow:none; }
+  .modes { display:flex; background:var(--panel); border-radius:14px; padding:4px; margin-bottom:12px; }
+  .modes button { padding:9px; font-size:14px; background:transparent; box-shadow:none; color:var(--muted); }
+  .modes button.on { background:rgba(255,255,255,.14); color:#fff; }
+  .stat.low .val { color:#ffb347; }
+  .boardwrap { position:relative; }
+  #over { position:absolute; inset:0; z-index:10; border-radius:18px; display:none;
+          flex-direction:column; align-items:center; justify-content:center; gap:6px; text-align:center;
+          background:rgba(15,8,35,.82); backdrop-filter:blur(4px); -webkit-backdrop-filter:blur(4px); }
+  #over.show { display:flex; animation: fade-in .35s ease-out; }
+  @keyframes fade-in { from { opacity:0; } }
+  #over .big { font-size:46px; font-weight:900; font-variant-numeric:tabular-nums; }
+  #over .tag { font-size:13px; text-transform:uppercase; letter-spacing:1.5px; color:var(--muted); }
+  #over .nb { font-size:22px; font-weight:900; color:#ffd166; text-shadow:0 0 16px rgba(255,209,102,.6); }
+  #over .cmp { font-size:15px; color:var(--muted); margin-bottom:10px; }
+  #over button { flex:none; padding:13px 34px; }
+  .help { margin-top:14px; font-size:13px; color:var(--muted); text-align:center; line-height:1.5; }
+  .legend { margin-top:12px; background:var(--panel); border-radius:14px; padding:10px 12px; display:grid; gap:8px; }
+  .legend .row { display:flex; align-items:center; gap:10px; font-size:13px; color:var(--text); }
+  .legend .ico { width:34px; height:34px; flex:none; }
+  .legend .ico svg { width:100%; height:100%; overflow:visible; }
+  .legend b { color:#fff; }
+  .legend .lhead { font-size:11px; text-transform:uppercase; letter-spacing:1.2px; color:var(--muted); font-weight:700; margin-top:4px; }
+  .legend .lhead .sub { text-transform:none; letter-spacing:0; font-weight:400; }
+  .legend .pair { display:flex; align-items:center; gap:2px; flex:none; width:74px; color:var(--muted); font-weight:700; }
+  .legend .ico.sm { width:30px; height:30px; }
+  .legend .sub { color:var(--muted); }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="g0" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff8fa3"/><stop offset="1" stop-color="#c9184a"/></linearGradient>
+    <linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffc46b"/><stop offset="1" stop-color="#e85d04"/></linearGradient>
+    <linearGradient id="g2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff38a"/><stop offset="1" stop-color="#f4a900"/></linearGradient>
+    <linearGradient id="g3" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8ef0b0"/><stop offset="1" stop-color="#15803d"/></linearGradient>
+    <linearGradient id="g4" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8fd0ff"/><stop offset="1" stop-color="#1c56d6"/></linearGradient>
+    <linearGradient id="g5" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e0b3ff"/><stop offset="1" stop-color="#7b2cbf"/></linearGradient>
+    <linearGradient id="gw" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ff7aa2"/><stop offset=".2" stop-color="#ffb347"/><stop offset=".4" stop-color="#ffe66d"/>
+      <stop offset=".6" stop-color="#7ee0a1"/><stop offset=".8" stop-color="#74c0fc"/><stop offset="1" stop-color="#c792ea"/>
+    </linearGradient>
+  </defs>
+</svg>
+
+<h1>Gem Drop</h1>
+<div class="wrap">
+  <div class="modes">
+    <button data-mode="classic">100 Moves</button>
+    <button data-mode="zen">Zen (endless)</button>
+  </div>
+  <div class="stats">
+    <div class="stat"><div class="lbl">Score</div><div class="val" id="score">0</div></div>
+    <div class="stat"><div class="lbl">Best</div><div class="val" id="best">0</div></div>
+    <div class="stat" id="movesStat"><div class="lbl" id="movesLbl">Moves</div><div class="val" id="moves">0</div></div>
+  </div>
+  <div class="boardwrap">
+    <div id="board"></div>
+    <div id="over">
+      <div class="tag">Final score</div>
+      <div class="big" id="finalScore">0</div>
+      <div class="nb" id="newBest"></div>
+      <div class="cmp" id="cmp"></div>
+      <button class="primary" id="againBtn">Play again</button>
+    </div>
+  </div>
+  <div class="buttons">
+    <button id="hintBtn">Hint</button>
+    <button id="newBtn" class="primary">New game</button>
+  </div>
+  <div class="legend" id="legend"></div>
+  <div class="help">100 Moves: score as much as you can, then try to beat your best. Zen: play forever.<br>Swipe a gem, or tap two neighbors, to swap. Swap two power-ups into each other for a bigger blast.<br>No ads, no timers, honest random drops.</div>
+</div>
+
+<script>
+const N = 8, T = 6;
+const SHAPES = [
+  '<polygon points="50,5 93,50 50,95 7,50" fill="url(#g0)"/>',
+  '<polygon points="50,6 89,28 89,72 50,94 11,72 11,28" fill="url(#g1)"/>',
+  '<polygon points="50,5 62,37 96,38 69,59 79,93 50,73 21,93 31,59 4,38 38,37" fill="url(#g2)"/>',
+  '<rect x="12" y="12" width="76" height="76" rx="16" fill="url(#g3)"/>',
+  '<circle cx="50" cy="50" r="42" fill="url(#g4)"/>',
+  '<polygon points="50,8 94,88 6,88" stroke-linejoin="round" stroke-width="8" stroke="url(#g5)" fill="url(#g5)"/>'
+];
+const SHINE = '<ellipse cx="38" cy="32" rx="16" ry="9" fill="#fff" opacity=".45" transform="rotate(-25 38 32)"/>';
+const OVERLAY = {
+  h: '<rect x="8" y="43" width="84" height="14" rx="7" fill="#fff" opacity=".92"/><polygon points="0,50 14,38 14,62" fill="#fff"/><polygon points="100,50 86,38 86,62" fill="#fff"/>',
+  v: '<rect x="43" y="8" width="14" height="84" rx="7" fill="#fff" opacity=".92"/><polygon points="50,0 38,14 62,14" fill="#fff"/><polygon points="50,100 38,86 62,86" fill="#fff"/>',
+  bomb: '<circle cx="50" cy="50" r="17" fill="#fff" opacity=".95"/><circle cx="50" cy="50" r="47" fill="none" stroke="#fff" stroke-width="4" stroke-dasharray="7 6"/>'
+};
+function colorBombSVG() {
+  let dots = '';
+  for (let i = 0; i < 6; i++) {
+    const a = i / 6 * Math.PI * 2;
+    dots += `<circle cx="${50 + Math.cos(a) * 28}" cy="${50 + Math.sin(a) * 28}" r="11" fill="url(#g${i})"/>`;
+  }
+  return `<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="#1b1430" stroke="#fff" stroke-width="3"/><g class="spin">${dots}</g><circle cx="50" cy="50" r="11" fill="#fff"/></svg>`;
+}
+const WILD_SVG = '<svg viewBox="0 0 100 100"><polygon points="30,6 70,6 94,30 94,70 70,94 30,94 6,70 6,30" fill="url(#gw)" stroke="#fff" stroke-width="4" stroke-linejoin="round"/>' + SHINE +
+  '<polygon points="50,26 57,42 75,43 61,55 66,73 50,63 34,73 39,55 25,43 43,42" fill="#fff"/></svg>';
+function svg(t, sp) {
+  if (sp === 'color') return colorBombSVG();
+  if (sp === 'wild') return WILD_SVG;
+  return `<svg viewBox="0 0 100 100">${SHAPES[t]}${SHINE}${sp ? OVERLAY[sp] : ''}</svg>`;
+}
+
+{
+  const L = svg(4, 'h'), B = svg(1, 'bomb'), CB = svg(0, 'color'), W = svg(0, 'wild'), G = svg(3);
+  const one = ([i, a, b]) => `<div class="row"><div class="ico">${i}</div><div>${a}<br><span class="sub">${b}</span></div></div>`;
+  const two = ([i1, i2, a]) => `<div class="row"><div class="pair"><div class="ico sm">${i1}</div><span>+</span><div class="ico sm">${i2}</div></div><div>${a}</div></div>`;
+  document.getElementById('legend').innerHTML =
+    '<div class="lhead">Power-ups</div>' + [
+      [W, '<b>Match 4 in a 2×2 square</b> → Wild card', 'counts as any color'],
+      [L, '<b>Match 4 in a line</b> → Line gem', 'clears its whole row or column'],
+      [B, '<b>Match in an L or T</b> → Bomb', 'blows up the 3×3 area around it'],
+      [CB, '<b>Match 5 in a line</b> → Color bomb', 'swap with any gem to clear every gem of that color'],
+    ].map(one).join('') +
+    '<div class="lhead">Combos <span class="sub">(swap two together)</span></div>' + [
+      [L, L, '<b>Cross:</b> clears a full row and column'],
+      [L, B, '<b>Giant cross:</b> clears 3 rows and 3 columns'],
+      [B, B, '<b>Mega bomb:</b> blows up a 5×5 area'],
+      [CB, W, '<b>Double color:</b> clears the 2 most common colors'],
+      [CB, L, '<b>Line storm:</b> that color all turns into line gems and fires'],
+      [CB, B, '<b>Bomb storm:</b> that color all turns into bombs and fires'],
+      [CB, CB, '<b>Board wipe:</b> clears everything'],
+    ].map(two).join('');
+}
+
+const board = document.getElementById('board');
+const $score = document.getElementById('score'), $best = document.getElementById('best'), $moves = document.getElementById('moves');
+
+const LIMIT = 100;
+let grid = [], busy = false, over = false, score = 0, moves = 0, best = 0, startBest = 0, sel = null, lastSwap = [];
+let mode = 'classic';
+try { mode = localStorage.getItem('gemdrop-mode') === 'zen' ? 'zen' : 'classic'; } catch (e) {}
+const bestKey = () => mode === 'classic' ? 'gemdrop-best-100' : 'gemdrop-best';
+function loadBest() { best = 0; try { best = +localStorage.getItem(bestKey()) || 0; } catch (e) {} }
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const rnd = () => Math.floor(Math.random() * T);
+const key = (r, c) => r * N + c;
+const R = k => (k / N) | 0, C = k => k % N;
+const inB = (r, c) => r >= 0 && c >= 0 && r < N && c < N;
+
+function place(tile, r, c, instant) {
+  if (instant) tile.el.style.transition = 'none';
+  tile.el.style.transform = `translate(${c * 100}%, ${r * 100}%)`;
+  if (instant) { void tile.el.offsetWidth; tile.el.style.transition = ''; }
+}
+function setLook(tile, t, sp) {
+  tile.t = t; tile.sp = sp || null;
+  tile.el.innerHTML = svg(t, sp);
+  tile.el.classList.toggle('special', !!sp);
+}
+function makeTile(t, r, c, fromRow, sp) {
+  const el = document.createElement('div');
+  el.className = 'tile';
+  board.appendChild(el);
+  const tile = { el, r, c };
+  setLook(tile, t, sp);
+  place(tile, fromRow ?? r, c, true);
+  return tile;
+}
+
+function updateStats() {
+  if (score > best) { best = score; try { localStorage.setItem(bestKey(), best); } catch (e) {} }
+  $score.textContent = score; $best.textContent = best;
+  const classic = mode === 'classic';
+  document.getElementById('movesLbl').textContent = classic ? 'Moves left' : 'Moves';
+  $moves.textContent = classic ? LIMIT - moves : moves;
+  document.getElementById('movesStat').classList.toggle('low', classic && LIMIT - moves <= 10);
+}
+function popup(text, color) {
+  const p = document.createElement('div');
+  p.className = 'popup'; p.textContent = text; p.style.color = color || '#fff';
+  board.appendChild(p);
+  setTimeout(() => p.remove(), 1000);
+}
+function fx(cls, style) {
+  const d = document.createElement('div');
+  d.className = 'fx ' + cls;
+  Object.assign(d.style, style || {});
+  board.appendChild(d);
+  setTimeout(() => d.remove(), 600);
+}
+const fxRow = r => fx('beam-h', { top: r * 12.5 + '%' });
+const fxCol = c => fx('beam-v', { left: c * 12.5 + '%' });
+const fxBoom = (r, c, rad) => fx('boom', {
+  left: (c - rad) * 12.5 + '%', top: (r - rad) * 12.5 + '%',
+  width: (2 * rad + 1) * 12.5 + '%', height: (2 * rad + 1) * 12.5 + '%'
+});
+
+// ---- matching ----
+const isPow = t => !!(t && t.sp && t.sp !== 'wild');
+function findGroups() {
+  const fits = (r, c, col) => { const t = grid[r][c]; return !!t && (t.t === col || t.sp === 'wild'); };
+  const real = (k, col) => { const t = grid[R(k)][C(k)]; return !!t && t.t === col; };
+  const runs = [];
+  for (let col = 0; col < T; col++) {
+    for (let r = 0; r < N; r++) {
+      let s = 0;
+      for (let c = 0; c <= N; c++) {
+        if (c < N && fits(r, c, col)) continue;
+        if (c - s >= 3) { const cells = []; for (let k = s; k < c; k++) cells.push(key(r, k)); if (cells.some(k => real(k, col))) runs.push({ dir: 'h', cells, col }); }
+        s = c + 1;
+      }
+    }
+    for (let c = 0; c < N; c++) {
+      let s = 0;
+      for (let r = 0; r <= N; r++) {
+        if (r < N && fits(r, c, col)) continue;
+        if (r - s >= 3) { const cells = []; for (let k = s; k < r; k++) cells.push(key(k, c)); if (cells.some(k => real(k, col))) runs.push({ dir: 'v', cells, col }); }
+        s = r + 1;
+      }
+    }
+    for (let r = 0; r < N - 1; r++) for (let c = 0; c < N - 1; c++) {
+      const cells = [key(r, c), key(r, c + 1), key(r + 1, c), key(r + 1, c + 1)];
+      if (cells.every(k => fits(R(k), C(k), col)) && cells.filter(k => real(k, col)).length >= 2) runs.push({ dir: 'sq', cells, col });
+    }
+  }
+  const groups = [];
+  for (const run of runs) {
+    const ng = { cells: new Set(run.cells), runs: [run] };
+    for (const g of groups.filter(g => run.cells.some(k => g.cells.has(k)))) {
+      g.cells.forEach(k => ng.cells.add(k)); ng.runs.push(...g.runs);
+      groups.splice(groups.indexOf(g), 1);
+    }
+    groups.push(ng);
+  }
+  return groups;
+}
+
+function specialFor(g) {
+  const lines = g.runs.filter(r => r.dir !== 'sq');
+  let sp = null, longest = null;
+  if (lines.length) {
+    longest = lines.reduce((a, b) => b.cells.length > a.cells.length ? b : a);
+    const len = longest.cells.length;
+    const hasH = lines.some(r => r.dir === 'h'), hasV = lines.some(r => r.dir === 'v');
+    if (len >= 5) sp = 'color';
+    else if (hasH && hasV) sp = 'bomb';
+    else if (len === 4) sp = longest.dir;
+  }
+  if (!sp && g.runs.some(r => r.dir === 'sq')) sp = 'wild';
+  if (!sp) return null;
+  let k = lastSwap.find(x => g.cells.has(x));
+  if (k === undefined && sp === 'bomb') {
+    const hc = new Set(lines.filter(r => r.dir === 'h').flatMap(r => r.cells));
+    k = lines.filter(r => r.dir === 'v').flatMap(r => r.cells).find(x => hc.has(x));
+  }
+  if (k === undefined) k = longest ? longest.cells[Math.floor(longest.cells.length / 2)] : g.runs.find(r => r.dir === 'sq').cells[3];
+  const t = sp === 'color' ? -1 : sp === 'wild' ? -2 : (longest || g.runs[0]).col;
+  return { r: R(k), c: C(k), t, sp };
+}
+
+function mostCommonColor(exclude) {
+  const count = new Array(T).fill(0);
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+    const t = grid[r][c];
+    if (t && t.t >= 0 && !exclude.has(key(r, c))) count[t.t]++;
+  }
+  return count.indexOf(Math.max(...count));
+}
+
+// Grow a set of cleared cells by firing any power-ups caught in it (chain reactions).
+function expand(set, skip) {
+  const queue = [...set], done = new Set();
+  while (queue.length) {
+    const k = queue.pop();
+    if (done.has(k)) continue;
+    done.add(k);
+    const r = R(k), c = C(k), t = grid[r][c];
+    if (!t || !t.sp || skip.has(k)) continue;
+    const add = (rr, cc) => { if (inB(rr, cc)) { const kk = key(rr, cc); set.add(kk); queue.push(kk); } };
+    if (t.sp === 'h') { fxRow(r); for (let x = 0; x < N; x++) add(r, x); }
+    else if (t.sp === 'v') { fxCol(c); for (let y = 0; y < N; y++) add(y, c); }
+    else if (t.sp === 'bomb') { fxBoom(r, c, 1); for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) add(r + dy, c + dx); }
+    else if (t.sp === 'color') {
+      fx('flash');
+      const col = mostCommonColor(set);
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (grid[y][x] && grid[y][x].t === col) add(y, x);
+    }
+  }
+  return set;
+}
+
+function findMove() {
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+    const t = grid[r][c];
+    if (t.sp === 'color') return [[r, c], c + 1 < N ? [r, c + 1] : [r, c - 1]];
+    if (isPow(t) && c + 1 < N && isPow(grid[r][c + 1])) return [[r, c], [r, c + 1]];
+    if (isPow(t) && r + 1 < N && isPow(grid[r + 1][c])) return [[r, c], [r + 1, c]];
+  }
+  const tryIt = (r1, c1, r2, c2) => {
+    const a = grid[r1][c1]; grid[r1][c1] = grid[r2][c2]; grid[r2][c2] = a;
+    const ok = findGroups().length > 0;
+    grid[r2][c2] = grid[r1][c1]; grid[r1][c1] = a;
+    return ok;
+  };
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+    if (c + 1 < N && tryIt(r, c, r, c + 1)) return [[r, c], [r, c + 1]];
+    if (r + 1 < N && tryIt(r, c, r + 1, c)) return [[r, c], [r + 1, c]];
+  }
+  return null;
+}
+
+function newBoard() {
+  board.querySelectorAll('.tile').forEach(e => e.remove());
+  do {
+    grid = [];
+    for (let r = 0; r < N; r++) {
+      grid.push([]);
+      for (let c = 0; c < N; c++) {
+        let t;
+        do { t = rnd(); } while (
+          (c >= 2 && grid[r][c - 1].t === t && grid[r][c - 2].t === t) ||
+          (r >= 2 && grid[r - 1][c].t === t && grid[r - 2][c].t === t) ||
+          (r >= 1 && c >= 1 && grid[r - 1][c].t === t && grid[r][c - 1].t === t && grid[r - 1][c - 1].t === t)
+        );
+        grid[r].push({ t, sp: null });
+      }
+    }
+  } while (!findMove());
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) grid[r][c] = makeTile(grid[r][c].t, r, c, r - N);
+  requestAnimationFrame(() => {
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) { const t = grid[r][c]; t.el.classList.add('fall'); place(t, r, c); }
+  });
+}
+
+function clearMarks() {
+  sel = null;
+  board.querySelectorAll('.sel,.hint').forEach(e => e.classList.remove('sel', 'hint'));
+}
+
+function swapCells(r1, c1, r2, c2) {
+  const A = grid[r1][c1], B = grid[r2][c2];
+  grid[r1][c1] = B; grid[r2][c2] = A;
+  A.r = r2; A.c = c2; B.r = r1; B.c = c1;
+  A.el.classList.remove('fall'); B.el.classList.remove('fall');
+  place(A, r2, c2); place(B, r1, c1);
+}
+
+// Swapping power-ups into things: returns a blast, or null if it's a normal swap.
+async function specialSwap(A, B) {
+  const a = isPow(A) ? A.sp : null, b = isPow(B) ? B.sp : null;
+  if (a !== 'color' && b !== 'color' && !(a && b)) return null;
+  const kA = key(A.r, A.c), kB = key(B.r, B.c);
+  const set = new Set([kA, kB]), skip = new Set();
+  let label;
+  if (a === 'color' && b === 'color') {
+    fx('flash'); label = 'BOARD WIPE!';
+    for (let k = 0; k < N * N; k++) set.add(k);
+    skip.add(kA); skip.add(kB);
+  } else if (a === 'color' || b === 'color') {
+    const cb = a === 'color' ? A : B, other = cb === A ? B : A;
+    skip.add(key(cb.r, cb.c));
+    const col = other.t;
+    fx('flash');
+    if (other.sp === 'wild') {
+      label = 'Double color!';
+      const c1 = mostCommonColor(new Set()), c2 = mostCommonColor(new Set(
+        [...Array(N * N).keys()].filter(k => grid[R(k)][C(k)].t === c1)));
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+        const tt = grid[y][x].t;
+        if (tt === c1 || tt === c2) set.add(key(y, x));
+      }
+    } else if (other.sp) {
+      label = other.sp === 'bomb' ? 'Bomb storm!' : 'Line storm!';
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+        const t = grid[y][x];
+        if (t.t === col) {
+          if (!t.sp) setLook(t, col, other.sp === 'bomb' ? 'bomb' : (Math.random() < .5 ? 'h' : 'v'));
+          set.add(key(y, x));
+        }
+      }
+      await sleep(450);
+    } else {
+      label = 'Color clear!';
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (grid[y][x].t === col) set.add(key(y, x));
+    }
+  } else {
+    skip.add(kA); skip.add(kB);
+    const r = A.r, c = A.c;
+    const kinds = [a, b].map(s => s === 'bomb' ? 'bomb' : 'line').sort().join('+');
+    const addArea = (r0, r1, c0, c1) => { for (let y = r0; y <= r1; y++) for (let x = c0; x <= c1; x++) if (inB(y, x)) set.add(key(y, x)); };
+    if (kinds === 'bomb+bomb') { label = 'Mega bomb!'; fxBoom(r, c, 2); addArea(r - 2, r + 2, c - 2, c + 2); }
+    else if (kinds === 'line+line') { label = 'Cross blast!'; fxRow(r); fxCol(c); addArea(r, r, 0, N - 1); addArea(0, N - 1, c, c); }
+    else {
+      label = 'Giant cross!';
+      for (let d = -1; d <= 1; d++) {
+        if (inB(r + d, 0)) { fxRow(r + d); addArea(r + d, r + d, 0, N - 1); }
+        if (inB(0, c + d)) { fxCol(c + d); addArea(0, N - 1, c + d, c + d); }
+      }
+    }
+  }
+  return { set, skip, spawns: [], label };
+}
+
+async function trySwap(r1, c1, r2, c2) {
+  if (busy || !inB(r2, c2)) return;
+  busy = true; clearMarks();
+  const A = grid[r1][c1], B = grid[r2][c2];
+  swapCells(r1, c1, r2, c2);
+  await sleep(230);
+  const combo = await specialSwap(A, B);
+  if (combo) {
+    moves++; updateStats();
+    await resolve(combo);
+  } else if (findGroups().length) {
+    moves++; updateStats();
+    lastSwap = [key(r1, c1), key(r2, c2)];
+    await resolve();
+  } else {
+    swapCells(r1, c1, r2, c2);
+    await sleep(230);
+  }
+  lastSwap = [];
+  busy = false;
+  if (mode === 'classic' && moves >= LIMIT) gameOver();
+}
+
+function gameOver() {
+  over = true; clearMarks();
+  document.getElementById('finalScore').textContent = score;
+  const beat = score > startBest;
+  document.getElementById('newBest').textContent = beat ? (startBest ? 'New personal best!' : 'First score on the board!') : '';
+  document.getElementById('cmp').textContent = beat
+    ? (startBest ? `Beat your old best of ${startBest} by ${score - startBest}` : 'Now try to beat it')
+    : `Your best is ${startBest}, ${startBest - score} short this time`;
+  document.getElementById('over').classList.add('show');
+}
+
+function startGame() {
+  over = false; clearMarks();
+  document.getElementById('over').classList.remove('show');
+  score = 0; moves = 0; loadBest(); startBest = best;
+  document.querySelectorAll('.modes button').forEach(b => b.classList.toggle('on', b.dataset.mode === mode));
+  updateStats(); newBoard();
+}
+
+const CHAIN_COLORS = ['#fff', '#ffd166', '#7ee0a1', '#74c0fc', '#ff7aa2', '#c792ea'];
+
+async function resolve(first) {
+  let chain = 0;
+  while (true) {
+    let set, skip = new Set(), spawns = [], label = null;
+    if (first) { ({ set, skip, spawns, label } = first); first = null; }
+    else {
+      const groups = findGroups();
+      if (!groups.length) break;
+      set = new Set();
+      for (const g of groups) { g.cells.forEach(k => set.add(k)); const s = specialFor(g); if (s) spawns.push(s); }
+    }
+    lastSwap = [];
+    chain++;
+    expand(set, skip);
+    const pts = set.size * 10 * chain;
+    score += pts; updateStats();
+    popup(label ? `${label} +${pts}` : chain > 1 ? `Chain x${chain}! +${pts}` : `+${pts}`,
+          label ? '#ffd166' : CHAIN_COLORS[Math.min(chain - 1, 5)]);
+
+    const gone = [...set].map(k => grid[R(k)][C(k)]).filter(Boolean);
+    gone.forEach(t => t.el.classList.add('pop'));
+    set.forEach(k => { grid[R(k)][C(k)] = null; });
+    await sleep(240);
+    gone.forEach(t => t.el.remove());
+    for (const s of spawns) {
+      const tile = makeTile(s.t, s.r, s.c, null, s.sp);
+      tile.el.classList.add('born');
+      setTimeout(() => tile.el.classList.remove('born'), 400);
+      grid[s.r][s.c] = tile;
+    }
+    if (spawns.length) await sleep(200);
+    gravity();
+    await sleep(380);
+  }
+  if (!findMove()) {
+    popup('No moves, reshuffling', '#ffd166');
+    await sleep(800);
+    newBoard();
+    await sleep(500);
+  }
+}
+
+function gravity() {
+  for (let c = 0; c < N; c++) {
+    let write = N - 1;
+    for (let r = N - 1; r >= 0; r--) {
+      const t = grid[r][c];
+      if (t) {
+        if (r !== write) {
+          grid[write][c] = t; grid[r][c] = null; t.r = write;
+          t.el.classList.add('fall'); place(t, write, c);
+        }
+        write--;
+      }
+    }
+    const missing = write + 1;
+    for (let r = write; r >= 0; r--) {
+      const t = makeTile(rnd(), r, c, r - missing);
+      t.el.classList.add('fall');
+      grid[r][c] = t;
+      place(t, r, c);
+    }
+  }
+}
+
+// ---- input ----
+let start = null;
+function cellAt(e) {
+  const rect = board.getBoundingClientRect();
+  const c = Math.floor((e.clientX - rect.left) / (rect.width / N));
+  const r = Math.floor((e.clientY - rect.top) / (rect.height / N));
+  return inB(r, c) ? { r, c } : null;
+}
+board.addEventListener('pointerdown', e => {
+  if (busy || over) return;
+  const p = cellAt(e); if (!p) return;
+  start = { ...p, x: e.clientX, y: e.clientY, moved: false };
+  try { board.setPointerCapture(e.pointerId); } catch (_) {}
+});
+board.addEventListener('pointermove', e => {
+  if (!start || start.moved) return;
+  const dx = e.clientX - start.x, dy = e.clientY - start.y;
+  const th = board.getBoundingClientRect().width / N * 0.35;
+  if (Math.abs(dx) < th && Math.abs(dy) < th) return;
+  start.moved = true;
+  let r2 = start.r, c2 = start.c;
+  if (Math.abs(dx) > Math.abs(dy)) c2 += Math.sign(dx); else r2 += Math.sign(dy);
+  trySwap(start.r, start.c, r2, c2);
+});
+board.addEventListener('pointerup', () => {
+  if (start && !start.moved) tap(start.r, start.c);
+  start = null;
+});
+board.addEventListener('pointercancel', () => { start = null; });
+
+function tap(r, c) {
+  if (busy || over) return;
+  if (sel) {
+    if (sel.r === r && sel.c === c) { clearMarks(); return; }
+    if (Math.abs(sel.r - r) + Math.abs(sel.c - c) === 1) { const s = sel; trySwap(s.r, s.c, r, c); return; }
+  }
+  clearMarks();
+  sel = { r, c };
+  grid[r][c].el.classList.add('sel');
+}
+
+document.getElementById('hintBtn').addEventListener('click', () => {
+  if (busy || over) return;
+  clearMarks();
+  const m = findMove();
+  if (m) m.forEach(([r, c]) => grid[r][c].el.classList.add('hint'));
+});
+document.getElementById('newBtn').addEventListener('click', () => {
+  if (busy) return;
+  startGame();
+});
+document.getElementById('againBtn').addEventListener('click', () => { if (!busy) startGame(); });
+document.querySelectorAll('.modes button').forEach(b => b.addEventListener('click', () => {
+  if (busy || b.dataset.mode === mode) return;
+  mode = b.dataset.mode;
+  try { localStorage.setItem('gemdrop-mode', mode); } catch (e) {}
+  startGame();
+}));
+
+startGame();
+</script>
+</body>
+</html>

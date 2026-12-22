@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Minesweeper</title>
+<style>
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { margin:0; height:100%; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:#e9edf2; color:#1f2937;
+         user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; touch-action:manipulation; }
+  #app { max-width:620px; margin:0 auto; padding:10px 10px 16px; display:flex; flex-direction:column; height:100%; }
+  header { display:flex; align-items:center; gap:8px; }
+  .iconbtn { width:40px; height:40px; border-radius:50%; border:0; background:#d7dde6; color:#1f2937; display:flex;
+             align-items:center; justify-content:center; cursor:pointer; flex:none; }
+  .iconbtn svg { width:20px; height:20px; }
+  #diffBtn { flex:1; border:0; background:none; font-size:18px; font-weight:800; color:#1f2937; cursor:pointer; }
+  #diffBtn span { display:block; font-size:12px; font-weight:600; color:#6b7280; }
+  .bar { display:flex; align-items:center; justify-content:space-between; margin:10px 0 8px; }
+  .lcd { background:#1f2937; color:#ff5a4e; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-weight:800;
+         font-size:22px; padding:4px 10px; border-radius:8px; min-width:74px; text-align:center; font-variant-numeric:tabular-nums; }
+  #face { width:48px; height:48px; border-radius:12px; border:0; background:#ffd84d; font-size:28px; cursor:pointer;
+          box-shadow:0 3px 0 #d1a91a; display:flex; align-items:center; justify-content:center; }
+  #face:active { transform:translateY(2px); box-shadow:0 1px 0 #d1a91a; }
+  #wrap { flex:1; min-height:0; display:flex; align-items:flex-start; justify-content:center; }
+  #board { display:grid; gap:2px; background:#b8c2cf; padding:2px; border-radius:8px; touch-action:none; }
+  .t { border-radius:3px; background:linear-gradient(160deg,#c9d3e0,#aab6c6); box-shadow: inset 0 -2px 0 rgba(0,0,0,.12);
+       display:flex; align-items:center; justify-content:center; font-weight:800; cursor:pointer; position:relative; }
+  .t.open { background:#f4f6f9; box-shadow:none; cursor:default; }
+  .t.press { background:#dfe5ee; }
+  .t svg { width:70%; height:70%; }
+  .t.boom { background:#ff5a4e; }
+  .t.wrongflag::after { content:''; position:absolute; inset:15%; background:
+      linear-gradient(45deg, transparent 45%, #dc2626 45% 55%, transparent 55%), linear-gradient(-45deg, transparent 45%, #dc2626 45% 55%, transparent 55%); }
+  .n1{color:#1e5bd8}.n2{color:#16803c}.n3{color:#d92d20}.n4{color:#1e2a78}.n5{color:#8a1c1c}.n6{color:#0e7c86}.n7{color:#111}.n8{color:#6b7280}
+  .modes { display:flex; justify-content:center; margin-top:12px; }
+  .seg { display:flex; background:#d7dde6; border-radius:14px; padding:4px; }
+  .seg button { border:0; background:none; padding:9px 18px; border-radius:10px; font-size:15px; font-weight:700; color:#4b5563;
+                display:flex; align-items:center; gap:6px; cursor:pointer; }
+  .seg button.on { background:#fff; color:#1f2937; box-shadow:0 1px 3px rgba(0,0,0,.15); }
+  .seg svg { width:18px; height:18px; }
+  .help { text-align:center; font-size:12.5px; color:#6b7280; margin-top:8px; line-height:1.4; }
+  #toast { position:fixed; left:50%; top:10px; transform:translateX(-50%); background:#1f2937; color:#fff; padding:9px 16px;
+           border-radius:12px; font-weight:700; font-size:14px; opacity:0; transition:opacity .2s; pointer-events:none; z-index:20; white-space:nowrap; }
+  #toast.show { opacity:1; }
+  .overlay { position:fixed; inset:0; display:none; align-items:center; justify-content:center; padding:18px; z-index:30;
+             background:rgba(17,24,39,.45); backdrop-filter:blur(3px); -webkit-backdrop-filter:blur(3px); }
+  .overlay.show { display:flex; animation: fadein .25s; }
+  @keyframes fadein { from { opacity:0; } }
+  .card { background:#fff; border-radius:18px; padding:20px; width:min(100%, 360px); text-align:center; box-shadow:0 20px 50px rgba(0,0,0,.25); max-height:88vh; overflow:auto; }
+  .card h2 { margin:4px 0 8px; }
+  .card .muted { color:#6b7280; font-size:14px; }
+  .card .big { font-size:40px; font-weight:800; margin:4px 0; font-variant-numeric:tabular-nums; }
+  .card .btn { display:flex; justify-content:space-between; align-items:center; width:100%; margin-top:8px; border:0; border-radius:12px;
+               padding:13px 16px; font-size:16px; font-weight:700; background:#eef2f7; color:#1f2937; cursor:pointer; text-align:left; }
+  .card .btn small { color:#6b7280; font-weight:600; font-size:12px; text-align:right; }
+  .card .btn.primary { background:#1f2937; color:#fff; justify-content:center; }
+  .toggle { display:flex; align-items:center; justify-content:space-between; gap:10px; text-align:left; margin:12px 0; font-size:15px; }
+  .toggle input { width:22px; height:22px; accent-color:#1f2937; flex:none; }
+  .toggle small { display:block; color:#6b7280; font-size:12px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <button class="iconbtn" id="menuBtn" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    <button id="diffBtn">Easy<span>tap to change</span></button>
+    <div style="width:40px"></div>
+  </header>
+  <div class="bar">
+    <div class="lcd" id="left">010</div>
+    <button id="face" aria-label="New game">🙂</button>
+    <div class="lcd" id="time">000</div>
+  </div>
+  <div id="wrap"><div id="board"></div></div>
+  <div class="modes">
+    <div class="seg">
+      <button id="digMode" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4l6 6M17 7L7 17l-3 3M9 15l-4-4 3-3 4 4"/></svg>Dig</button>
+      <button id="flagMode"><svg viewBox="0 0 24 24"><path d="M6 21V4" stroke="#1f2937" stroke-width="2.2" stroke-linecap="round"/><path d="M7 4h11l-3 4 3 4H7z" fill="#e0362c"/></svg>Flag</button>
+    </div>
+  </div>
+  <div class="help">Long-press also flags. Tap a number whose mines are all flagged to open the rest around it.</div>
+</div>
+<div id="toast"></div>
+<div class="overlay" id="ov"><div class="card" id="card"></div></div>
+
+<script>
+const LEVELS = {
+  easy:   { name: 'Easy',   rows: 9,  cols: 9,  mines: 10 },
+  medium: { name: 'Medium', rows: 16, cols: 12, mines: 30 },
+  hard:   { name: 'Hard',   rows: 22, cols: 14, mines: 64 },
+};
+const FLAG = '<svg viewBox="0 0 24 24"><path d="M6 21V4" stroke="#1f2937" stroke-width="2.4" stroke-linecap="round"/><path d="M7 4h11l-3 4 3 4H7z" fill="#e0362c"/></svg>';
+const MINE = '<svg viewBox="0 0 24 24"><g stroke="#1f2937" stroke-width="2.2" stroke-linecap="round"><path d="M12 2v4M12 18v4M2 12h4M18 12h4M5 5l2.8 2.8M16.2 16.2L19 19M5 19l2.8-2.8M16.2 7.8L19 5"/></g><circle cx="12" cy="12" r="6.5" fill="#1f2937"/><circle cx="9.8" cy="9.8" r="1.8" fill="#fff"/></svg>';
+
+const $ = id => document.getElementById(id);
+let S = { diff: 'easy', noGuess: true, stats: {} };
+try { S = Object.assign(S, JSON.parse(localStorage.getItem('mines') || '{}')); } catch (e) {}
+const save = () => { try { localStorage.setItem('mines', JSON.stringify(S)); } catch (e) {} };
+
+let R, C, M, mine, num, state, els = [], started = false, over = false, flagMode = false, t0 = 0, timer = null, guessed = false;
+// state: 0 hidden, 1 open, 2 flagged
+
+function toast(m, ms = 1600) { const t = $('toast'); t.textContent = m; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), ms); }
+const nbrs = i => {
+  const r = Math.floor(i / C), c = i % C, out = [];
+  for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+    if (!dr && !dc) continue;
+    const rr = r + dr, cc = c + dc;
+    if (rr >= 0 && cc >= 0 && rr < R && cc < C) out.push(rr * C + cc);
+  }
+  return out;
+};
+
+// ---- board generation ----
+function placeMines(first) {
+  const banned = new Set([first, ...nbrs(first)]);
+  const spots = [...Array(R * C).keys()].filter(i => !banned.has(i));
+  for (let i = spots.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [spots[i], spots[j]] = [spots[j], spots[i]]; }
+  mine = new Array(R * C).fill(false);
+  spots.slice(0, M).forEach(i => mine[i] = true);
+  num = [...Array(R * C).keys()].map(i => nbrs(i).filter(j => mine[j]).length);
+}
+
+// Logic-only solver: can the whole board be cleared from `first` without guessing?
+function solvable(first) {
+  const N = R * C, open = new Uint8Array(N), known = new Uint8Array(N); // known: 1 = mine
+  let safeLeft = N - M;
+  const stack = [first];
+  const reveal = i => {
+    stack.push(i);
+    while (stack.length) {
+      const k = stack.pop();
+      if (open[k]) continue;
+      open[k] = 1; safeLeft--;
+      if (num[k] === 0) nbrs(k).forEach(j => { if (!open[j]) stack.push(j); });
+    }
+  };
+  stack.length = 0; reveal(first);
+  for (let guard = 0; guard < 5000 && safeLeft > 0; guard++) {
+    let prog = false;
+    const cons = [];
+    for (let i = 0; i < N; i++) {
+      if (!open[i] || !num[i]) continue;
+      let flags = 0; const u = [];
+      for (const j of nbrs(i)) { if (known[j]) flags++; else if (!open[j]) u.push(j); }
+      if (!u.length) continue;
+      const rem = num[i] - flags;
+      if (rem === 0) { u.forEach(j => { if (!open[j]) { reveal(j); prog = true; } }); }
+      else if (rem === u.length) { u.forEach(j => { known[j] = 1; }); prog = true; }
+      else cons.push({ u, rem, set: new Set(u) });
+    }
+    if (prog) continue;
+    // subset rule between overlapping constraints
+    outer:
+    for (let a = 0; a < cons.length; a++) for (let b = 0; b < cons.length; b++) {
+      if (a === b) continue;
+      const A = cons[a], B = cons[b];
+      if (A.u.length >= B.u.length || !A.u.every(x => B.set.has(x))) continue;
+      const diff = B.u.filter(x => !A.set.has(x)), rem = B.rem - A.rem;
+      if (rem === 0) { diff.forEach(j => { if (!open[j]) reveal(j); }); prog = true; break outer; }
+      if (rem === diff.length) { diff.forEach(j => known[j] = 1); prog = true; break outer; }
+    }
+    if (prog) continue;
+    // global mine count
+    const unknown = [...Array(N).keys()].filter(i => !open[i] && !known[i]);
+    const minesLeft = M - known.reduce((s, x) => s + x, 0);
+    if (minesLeft === 0) { unknown.forEach(j => reveal(j)); continue; }
+    if (minesLeft === unknown.length) { unknown.forEach(j => known[j] = 1); continue; }
+    return false;
+  }
+  return safeLeft === 0;
+}
+
+function generate(first) {
+  if (!S.noGuess) { placeMines(first); return true; }
+  const tStart = performance.now();
+  while (performance.now() - tStart < 2500) {
+    placeMines(first);
+    if (solvable(first)) return true;
+  }
+  return false;
+}
+
+// ---- game ----
+function newGame() {
+  const L = LEVELS[S.diff];
+  R = L.rows; C = L.cols; M = L.mines;
+  state = new Array(R * C).fill(0); mine = null; started = false; over = false; guessed = false;
+  clearInterval(timer); $('time').textContent = '000';
+  $('face').textContent = '🙂';
+  $('diffBtn').innerHTML = `${L.name}<span>${R}×${C} · ${M} mines${S.noGuess ? ' · no guessing' : ''}</span>`;
+  const b = $('board'); b.innerHTML = '';
+  b.style.gridTemplateColumns = `repeat(${C}, var(--cs))`;
+  els = [...Array(R * C).keys()].map(i => { const d = document.createElement('div'); d.className = 't'; b.appendChild(d); return d; });
+  sizeBoard(); updateLeft();
+}
+
+function sizeBoard() {
+  const wrap = $('wrap');
+  const w = Math.min(window.innerWidth, 620) - 24, h = wrap.clientHeight - 8;
+  const cs = Math.floor(Math.max(18, Math.min((w - (C + 1) * 2 - 4) / C, (h - (R + 1) * 2 - 4) / R, 44)));
+  const b = $('board');
+  b.style.setProperty('--cs', cs + 'px');
+  b.style.gridAutoRows = cs + 'px';
+  b.style.fontSize = Math.round(cs * 0.6) + 'px';
+}
+window.addEventListener('resize', () => { if (els.length) sizeBoard(); });
+
+function updateLeft() {
+  const flags = state.filter(s => s === 2).length;
+  const v = M - flags;
+  $('left').textContent = (v < 0 ? '-' : '') + String(Math.abs(v)).padStart(v < 0 ? 2 : 3, '0');
+}
+
+function draw(i) {
+  const el = els[i], s = state[i];
+  el.className = 't' + (s === 1 ? ' open' : '');
+  if (s === 2) el.innerHTML = FLAG;
+  else if (s === 1 && mine[i]) el.innerHTML = MINE;
+  else if (s === 1 && num[i]) { el.textContent = num[i]; el.classList.add('n' + num[i]); }
+  else el.innerHTML = '';
+}
+
+function openCell(i) {
+  if (state[i] !== 0) return;
+  if (!started) {
+    started = true;
+    if (!generate(i)) { guessed = true; toast('Couldn’t build a no-guess board in time. This one may need a guess.', 2600); }
+    t0 = Date.now();
+    timer = setInterval(() => { $('time').textContent = String(Math.min(999, Math.floor((Date.now() - t0) / 1000))).padStart(3, '0'); }, 250);
+  }
+  if (mine[i]) { lose(i); return; }
+  const stack = [i];
+  while (stack.length) {
+    const k = stack.pop();
+    if (state[k] !== 0) continue;
+    state[k] = 1; draw(k);
+    if (num[k] === 0) nbrs(k).forEach(j => { if (state[j] === 0) stack.push(j); });
+  }
+  checkWin();
+}
+
+function chord(i) {
+  if (state[i] !== 1 || !num[i]) return;
+  const ns = nbrs(i);
+  if (ns.filter(j => state[j] === 2).length !== num[i]) return;
+  for (const j of ns) if (state[j] === 0) { openCell(j); if (over) return; }
+}
+
+function toggleFlag(i) {
+  if (!started || state[i] === 1) return;
+  state[i] = state[i] === 2 ? 0 : 2;
+  draw(i); updateLeft();
+  try { navigator.vibrate && navigator.vibrate(15); } catch (e) {}
+}
+
+function lose(i) {
+  over = true; clearInterval(timer);
+  $('face').textContent = '😵';
+  state[i] = 1; draw(i); els[i].classList.add('boom');
+  for (let k = 0; k < R * C; k++) {
+    if (k === i) continue;
+    if (mine[k] && state[k] !== 2) { state[k] = 1; draw(k); }
+    else if (!mine[k] && state[k] === 2) els[k].classList.add('wrongflag');
+  }
+  const st = stats(); st.played++; st.streak = 0; save();
+  setTimeout(() => openCard(`<h2>Boom!</h2><div class="muted">That was a mine.</div>
+    <button class="btn primary" id="again">Try again</button><button class="btn" id="look">Look at the board</button>`), 900);
+  setTimeout(() => { if ($('again')) { $('again').onclick = () => { closeCard(); newGame(); }; $('look').onclick = closeCard; } }, 950);
+}
+
+function checkWin() {
+  if (state.some((s, k) => !mine[k] && s !== 1)) return;
+  over = true; clearInterval(timer);
+  $('face').textContent = '😎';
+  for (let k = 0; k < R * C; k++) if (mine[k] && state[k] !== 2) { state[k] = 2; draw(k); }
+  updateLeft();
+  const t = (Date.now() - t0) / 1000, st = stats();
+  st.played++; st.won++; st.streak++;
+  const nb = st.best === null || t < st.best;
+  if (nb) st.best = t;
+  save();
+  setTimeout(() => {
+    openCard(`<h2>Cleared!</h2><div class="muted">${LEVELS[S.diff].name}</div><div class="big">${t.toFixed(1)}s</div>
+      <div class="muted">${nb ? 'New best time!' : 'Best: ' + st.best.toFixed(1) + 's'} · Won ${st.won} of ${st.played}${st.streak > 1 ? ` · ${st.streak} in a row` : ''}</div>
+      <button class="btn primary" id="again">New game</button>`);
+    $('again').onclick = () => { closeCard(); newGame(); };
+  }, 700);
+}
+function stats() { return S.stats[S.diff] = S.stats[S.diff] || { played: 0, won: 0, best: null, streak: 0 }; }
+
+// ---- input: tap, long-press to flag, flag mode ----
+let press = null;
+const board = $('board');
+function idxFrom(e) {
+  const r = board.getBoundingClientRect();
+  const c = Math.floor((e.clientX - r.left - 2) / (r.width - 4) * C), rr = Math.floor((e.clientY - r.top - 2) / (r.height - 4) * R);
+  return (c >= 0 && rr >= 0 && c < C && rr < R) ? rr * C + c : -1;
+}
+board.addEventListener('contextmenu', e => e.preventDefault());
+board.addEventListener('pointerdown', e => {
+  if (over) return;
+  const i = idxFrom(e); if (i < 0) return;
+  if (e.button === 2) { toggleFlag(i); return; }
+  press = { i, x: e.clientX, y: e.clientY, long: false };
+  if (state[i] === 0) els[i].classList.add('press');
+  press.timer = setTimeout(() => { if (press) { press.long = true; els[i].classList.remove('press'); if (state[i] !== 1) toggleFlag(i); } }, 380);
+});
+board.addEventListener('pointermove', e => {
+  if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 12) { clearTimeout(press.timer); els[press.i].classList.remove('press'); press = null; }
+});
+const release = () => {
+  if (!press) return;
+  const { i, long } = press; clearTimeout(press.timer); els[i].classList.remove('press'); press = null;
+  if (long || over) return;
+  if (state[i] === 1) chord(i);
+  else if (flagMode) toggleFlag(i);
+  else if (state[i] === 0) openCell(i);
+};
+board.addEventListener('pointerup', release);
+board.addEventListener('pointercancel', () => { if (press) { clearTimeout(press.timer); els[press.i].classList.remove('press'); press = null; } });
+
+$('digMode').onclick = () => { flagMode = false; $('digMode').classList.add('on'); $('flagMode').classList.remove('on'); };
+$('flagMode').onclick = () => { flagMode = true; $('flagMode').classList.add('on'); $('digMode').classList.remove('on'); };
+$('face').onclick = newGame;
+
+function openCard(h) { $('card').innerHTML = h; $('ov').classList.add('show'); }
+function closeCard() { $('ov').classList.remove('show'); }
+$('ov').addEventListener('click', e => { if (e.target.id === 'ov') closeCard(); });
+
+$('diffBtn').onclick = () => {
+  openCard('<h2>Difficulty</h2>' + Object.entries(LEVELS).map(([k, L]) => {
+    const st = S.stats[k];
+    const info = st && st.played ? `won ${st.won}/${st.played}${st.best !== null ? '<br>best ' + st.best.toFixed(1) + 's' : ''}` : `${L.rows}×${L.cols} · ${L.mines} mines`;
+    return `<button class="btn" data-k="${k}">${L.name}<small>${info}</small></button>`;
+  }).join(''));
+  $('card').querySelectorAll('[data-k]').forEach(b => b.onclick = () => { S.diff = b.dataset.k; save(); closeCard(); newGame(); });
+};
+$('menuBtn').onclick = () => {
+  openCard(`<h2>Settings</h2>
+    <label class="toggle"><span>No-guessing boards<small>Every board can be cleared by logic alone. Takes effect next game.</small></span><input type="checkbox" id="ng" ${S.noGuess ? 'checked' : ''}></label>
+    <p class="muted" style="text-align:left">Your first tap is always safe and opens an area. Tap to dig, long-press (or use Flag mode) to flag. Tap a number when all its mines are flagged to open the squares around it.</p>
+    <button class="btn primary" id="doneBtn">Done</button>`);
+  $('ng').onchange = e => { S.noGuess = e.target.checked; save(); };
+  $('doneBtn').onclick = () => { closeCard(); if (!started) newGame(); };
+};
+
+newGame();
+</script>
+</body>
+</html>

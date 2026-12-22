@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Word Wheel</title>
+<style>
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { margin:0; height:100%; overflow:hidden; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color:#fff; user-select:none; -webkit-user-select:none; touch-action:manipulation;
+    background: var(--bg, linear-gradient(180deg,#1e3c72,#2a5298 45%,#e4a57a));
+    transition: background .8s;
+  }
+  #app { height:100%; max-width:520px; margin:0 auto; display:flex; flex-direction:column; padding:10px 14px 16px; }
+  header { display:flex; align-items:center; justify-content:space-between; gap:10px; height:44px; flex:none; }
+  .iconbtn { width:42px; height:42px; border-radius:50%; border:0; background:rgba(255,255,255,.18);
+             color:#fff; display:flex; align-items:center; justify-content:center; cursor:pointer; position:relative; }
+  .iconbtn svg { width:22px; height:22px; }
+  .iconbtn:active { transform:scale(.93); }
+  #lvl { font-weight:800; font-size:20px; letter-spacing:.5px; text-shadow:0 2px 6px rgba(0,0,0,.3); }
+  #bonusBtn { width:auto; padding:0 12px; border-radius:21px; gap:6px; font-weight:700; font-size:14px; }
+  #bonusBtn.bump { animation: bump .5s; }
+  @keyframes bump { 40% { transform:scale(1.25); background:rgba(255,214,102,.6); } }
+
+  #gridArea { flex:1; min-height:0; display:flex; align-items:center; justify-content:center; padding:8px 0; }
+  #grid { position:relative; }
+  .cell { position:absolute; border-radius:22%; background:rgba(255,255,255,.38);
+          box-shadow:0 2px 4px rgba(0,0,0,.18); display:flex; align-items:center; justify-content:center;
+          font-weight:800; color:#2b2d42; }
+  .cell span { opacity:0; transform:scale(.3); transition: transform .3s cubic-bezier(.3,1.6,.5,1), opacity .2s; }
+  .cell.shown { background:var(--accent,#f4a261); color:#fff; }
+  .cell.shown span { opacity:1; transform:scale(1); }
+  .cell.hinted { background:#fff; color:#2b2d42; }
+  .cell.flash { animation: flash .6s; }
+  @keyframes flash { 50% { transform:scale(1.15); filter:brightness(1.3); } }
+
+  #preview { height:46px; flex:none; display:flex; align-items:center; justify-content:center; }
+  #preview .word { background:var(--accent,#f4a261); padding:6px 16px; border-radius:12px; font-size:24px; font-weight:800;
+                   letter-spacing:3px; box-shadow:0 3px 10px rgba(0,0,0,.25); }
+  #preview .word:empty { display:none; }
+  #preview .shake { animation: shake .4s; background:#e63946; }
+  #preview .good { animation: good .4s; }
+  @keyframes shake { 20%,60% { transform:translateX(-8px); } 40%,80% { transform:translateX(8px); } }
+  @keyframes good { 50% { transform:scale(1.15); } }
+
+  #wheelArea { flex:none; display:flex; align-items:center; justify-content:center; gap:10px; padding-bottom:6px; }
+  #wheel { position:relative; width:min(66vw, 290px); aspect-ratio:1; border-radius:50%;
+           background:rgba(255,255,255,.22); box-shadow:inset 0 0 0 2px rgba(255,255,255,.35); touch-action:none; }
+  #lines { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; overflow:visible; }
+  .letter { position:absolute; width:22%; aspect-ratio:1; border-radius:50%; transform:translate(-50%,-50%);
+            display:flex; align-items:center; justify-content:center; font-size:min(8.5vw, 36px); font-weight:800;
+            color:#2b2d42; transition: left .35s, top .35s, background .15s, color .15s; pointer-events:none; }
+  .letter.on { background:var(--accent,#f4a261); color:#fff; }
+  .side { display:flex; flex-direction:column; gap:14px; }
+  .badge { position:absolute; top:-4px; right:-4px; min-width:20px; height:20px; padding:0 5px; border-radius:10px;
+           background:#e63946; font-size:12px; font-weight:800; display:flex; align-items:center; justify-content:center; }
+
+  #toast { position:fixed; left:50%; top:38%; transform:translate(-50%,-50%); padding:10px 18px; border-radius:14px;
+           background:rgba(0,0,0,.6); font-weight:800; font-size:18px; pointer-events:none; opacity:0; transition:opacity .2s; z-index:20; white-space:nowrap; }
+  #toast.show { opacity:1; }
+
+  .overlay { position:fixed; inset:0; z-index:30; display:none; align-items:center; justify-content:center;
+             background:rgba(10,15,35,.6); backdrop-filter:blur(5px); -webkit-backdrop-filter:blur(5px); padding:20px; }
+  .overlay.show { display:flex; animation: fadein .3s; }
+  @keyframes fadein { from { opacity:0; } }
+  .card { background:rgba(255,255,255,.96); color:#2b2d42; border-radius:22px; padding:22px; width:min(100%, 380px);
+          max-height:80vh; overflow:auto; text-align:center; box-shadow:0 20px 50px rgba(0,0,0,.35); }
+  .card h2 { margin:0 0 8px; font-size:24px; }
+  .card p { margin:8px 0; line-height:1.45; color:#4a4e69; text-align:left; font-size:15px; }
+  .card .btn { margin-top:12px; border:0; border-radius:14px; padding:13px 26px; font-size:17px; font-weight:800; color:#fff;
+               background:var(--accent,#f4a261); cursor:pointer; width:100%; }
+  .card .btn.ghost { background:#e9ecef; color:#4a4e69; }
+  .card .btn.danger { background:#e63946; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; justify-content:center; margin:10px 0; }
+  .chip { background:#edf2fb; border-radius:9px; padding:4px 9px; font-weight:700; font-size:14px; letter-spacing:1px; }
+  .muted { color:#8d99ae; font-size:14px; }
+  .big { font-size:42px; margin:4px 0; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <button class="iconbtn" id="helpBtn" aria-label="Menu">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+    </button>
+    <div id="lvl">Level 1</div>
+    <button class="iconbtn" id="bonusBtn" aria-label="Bonus words">
+      <svg viewBox="0 0 24 24" fill="#ffd166"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z"/></svg>
+      <span id="bonusTxt">0/5</span>
+    </button>
+  </header>
+  <div id="gridArea"><div id="grid"></div></div>
+  <div id="preview"><div class="word" id="word"></div></div>
+  <div id="wheelArea">
+    <div class="side">
+      <button class="iconbtn" id="shuffleBtn" aria-label="Shuffle">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
+      </button>
+    </div>
+    <div id="wheel"><svg id="lines"></svg></div>
+    <div class="side">
+      <button class="iconbtn" id="hintBtn" aria-label="Hint">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>
+        <span class="badge" id="hintN">5</span>
+      </button>
+    </div>
+  </div>
+</div>
+<div id="toast"></div>
+<div class="overlay" id="ov"><div class="card" id="card"></div></div>
+
+<script>
+const THEMES = [
+  ['linear-gradient(180deg,#1e3c72,#2a5298 45%,#e4a57a)', '#f4a261'],
+  ['linear-gradient(180deg,#134e5e,#2c7a6b 50%,#a8d5a2)', '#2a9d8f'],
+  ['linear-gradient(180deg,#42275a,#734b6d 50%,#f0a6ca)', '#b5539a'],
+  ['linear-gradient(180deg,#0f2027,#2c5364 55%,#7fb3d5)', '#3a86ff'],
+  ['linear-gradient(180deg,#5f2c82,#a83279 50%,#f9b16e)', '#e76f51'],
+  ['linear-gradient(180deg,#1d4350,#3f7d5f 55%,#e9c46a)', '#6a994e'],
+];
+const BONUS_PER_HINT = 5;
+let LEVELS = [];
+let S = { lvl: 0, found: [], bonus: [], hinted: [], hints: 5, meter: 0 };
+try { const s = JSON.parse(localStorage.getItem('wordwheel') || 'null'); if (s) S = Object.assign(S, s); } catch (e) {}
+const save = () => { try { localStorage.setItem('wordwheel', JSON.stringify(S)); } catch (e) {} };
+
+const $ = id => document.getElementById(id);
+const gridEl = $('grid'), wheel = $('wheel'), lines = $('lines'), wordEl = $('word');
+let L, cells, order = [], letterEls = [], busy = false;
+
+function toast(msg, ms = 1100) {
+  const t = $('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), ms);
+}
+
+function wordCells(w) {
+  const out = [];
+  for (let i = 0; i < w.w.length; i++) out.push(w.d === 'h' ? `${w.r},${w.c + i}` : `${w.r + i},${w.c}`);
+  return out;
+}
+
+function loadLevel() {
+  L = LEVELS[S.lvl % LEVELS.length];
+  const th = THEMES[Math.floor(S.lvl / 10) % THEMES.length];
+  document.body.style.setProperty('--bg', th[0]);
+  document.body.style.setProperty('--accent', th[1]);
+  $('lvl').textContent = 'Level ' + (S.lvl + 1);
+  wordEl.textContent = ''; wordEl.className = 'word';
+  cells = {};
+  gridEl.innerHTML = '';
+  L.words.forEach(w => wordCells(w).forEach((k, i) => {
+    if (!cells[k]) {
+      const [r, c] = k.split(',').map(Number);
+      const el = document.createElement('div');
+      el.className = 'cell';
+      el.innerHTML = `<span>${w.w[i]}</span>`;
+      gridEl.appendChild(el);
+      cells[k] = { r, c, ch: w.w[i], el, shown: false };
+    }
+  }));
+  S.found.forEach(f => { const w = L.words.find(x => x.w === f); if (w) wordCells(w).forEach(k => show(k, false)); });
+  S.hinted.forEach(k => { if (cells[k] && !cells[k].shown) { show(k, false); cells[k].el.classList.add('hinted'); } });
+  layoutGrid();
+  order = [...L.letters].map((_, i) => i);
+  shuffleOrder();
+  buildWheel();
+  updateHud();
+}
+
+function layoutGrid() {
+  const area = $('gridArea');
+  const aw = area.clientWidth, ah = area.clientHeight - 16;
+  const size = Math.max(18, Math.min(aw / L.cols, ah / L.rows, 52));
+  const gap = size * 0.08;
+  gridEl.style.width = L.cols * size + 'px';
+  gridEl.style.height = L.rows * size + 'px';
+  for (const k in cells) {
+    const c = cells[k], s = c.el.style;
+    s.left = c.c * size + gap / 2 + 'px'; s.top = c.r * size + gap / 2 + 'px';
+    s.width = s.height = size - gap + 'px';
+    s.fontSize = size * 0.55 + 'px';
+  }
+}
+
+function show(k, anim = true, delay = 0) {
+  const c = cells[k];
+  if (!c || c.shown) return;
+  c.shown = true;
+  if (anim) setTimeout(() => c.el.classList.add('shown'), delay);
+  else c.el.classList.add('shown');
+}
+
+function shuffleOrder() {
+  for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+}
+
+function buildWheel() {
+  wheel.querySelectorAll('.letter').forEach(e => e.remove());
+  letterEls = [...L.letters].map(ch => {
+    const el = document.createElement('div');
+    el.className = 'letter'; el.textContent = ch;
+    wheel.appendChild(el);
+    return el;
+  });
+  positionLetters();
+}
+
+function positionLetters() {
+  const n = order.length, rad = n <= 4 ? 32 : n <= 6 ? 35 : 36.5;
+  order.forEach((li, slot) => {
+    const a = -Math.PI / 2 + slot * 2 * Math.PI / n;
+    const el = letterEls[li];
+    el.style.left = 50 + Math.cos(a) * rad + '%';
+    el.style.top = 50 + Math.sin(a) * rad + '%';
+    el.dataset.x = 50 + Math.cos(a) * rad; el.dataset.y = 50 + Math.sin(a) * rad;
+  });
+}
+
+function updateHud() {
+  $('hintN').textContent = S.hints;
+  $('bonusTxt').textContent = `${S.meter}/${BONUS_PER_HINT}`;
+}
+
+// ---- swipe on the wheel ----
+let path = [], drawing = false, pointer = null;
+function letterAt(e) {
+  const r = wheel.getBoundingClientRect();
+  const x = (e.clientX - r.left) / r.width * 100, y = (e.clientY - r.top) / r.height * 100;
+  pointer = [x, y];
+  for (let i = 0; i < letterEls.length; i++) {
+    const el = letterEls[i];
+    if (Math.hypot(x - el.dataset.x, y - el.dataset.y) < 11) return i;
+  }
+  return -1;
+}
+function drawLines() {
+  const pts = path.map(i => [letterEls[i].dataset.x, letterEls[i].dataset.y]);
+  if (drawing && pointer && pts.length) pts.push(pointer);
+  const col = getComputedStyle(document.body).getPropertyValue('--accent') || '#f4a261';
+  lines.setAttribute('viewBox', '0 0 100 100');
+  lines.innerHTML = pts.length > 1
+    ? `<polyline points="${pts.map(p => p.join(',')).join(' ')}" fill="none" stroke="${col}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" opacity=".9"/>`
+    : '';
+  letterEls.forEach((el, i) => el.classList.toggle('on', path.includes(i)));
+  wordEl.className = 'word';
+  wordEl.textContent = path.map(i => L.letters[i]).join('');
+}
+wheel.addEventListener('pointerdown', e => {
+  if (busy) return;
+  const i = letterAt(e); if (i < 0) return;
+  drawing = true; path = [i];
+  try { wheel.setPointerCapture(e.pointerId); } catch (_) {}
+  drawLines();
+});
+wheel.addEventListener('pointermove', e => {
+  if (!drawing) return;
+  const i = letterAt(e);
+  if (i >= 0) {
+    if (!path.includes(i)) path.push(i);
+    else if (path.length > 1 && path[path.length - 2] === i) path.pop();
+  }
+  drawLines();
+});
+const endSwipe = () => {
+  if (!drawing) return;
+  drawing = false;
+  const w = path.map(i => L.letters[i]).join('');
+  path = []; drawLines();
+  wordEl.textContent = w;
+  submit(w);
+};
+wheel.addEventListener('pointerup', endSwipe);
+wheel.addEventListener('pointercancel', endSwipe);
+
+function feedback(cls) {
+  wordEl.classList.remove('shake', 'good'); void wordEl.offsetWidth; wordEl.classList.add(cls);
+  clearTimeout(feedback.t); feedback.t = setTimeout(() => { if (!drawing) wordEl.textContent = ''; }, 650);
+}
+
+function submit(w) {
+  if (w.length < 3) { feedback('shake'); return; }
+  const gw = L.words.find(x => x.w === w);
+  if (gw) {
+    if (S.found.includes(w)) {
+      toast('Already found'); feedback('shake');
+      wordCells(gw).forEach(k => { const el = cells[k].el; el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); });
+      return;
+    }
+    feedback('good');
+    S.found.push(w);
+    wordCells(gw).forEach((k, i) => show(k, true, i * 70));
+    afterReveal();
+    return;
+  }
+  if (L.bonus.includes(w)) {
+    if (S.bonus.includes(w)) { toast('Already found'); feedback('shake'); return; }
+    S.bonus.push(w); feedback('good');
+    S.meter++;
+    const b = $('bonusBtn'); b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump');
+    if (S.meter >= BONUS_PER_HINT) { S.meter = 0; S.hints++; toast('Bonus word! +1 hint'); }
+    else toast('Bonus word!');
+    updateHud(); save();
+    return;
+  }
+  feedback('shake');
+}
+
+function afterReveal() {
+  // any word whose letters are now all showing counts as found
+  L.words.forEach(w => { if (!S.found.includes(w.w) && wordCells(w).every(k => cells[k].shown)) S.found.push(w.w); });
+  save();
+  if (S.found.length >= L.words.length) {
+    busy = true;
+    setTimeout(levelDone, 900);
+  }
+}
+
+function useHint() {
+  if (busy) return;
+  if (S.hints <= 0) { toast(`Find ${BONUS_PER_HINT - S.meter} more bonus words for a hint`, 1800); return; }
+  const open = L.words.filter(w => !S.found.includes(w.w));
+  if (!open.length) return;
+  open.sort((a, b) => a.w.length - b.w.length);
+  const w = open[0];
+  const k = wordCells(w).find(k => !cells[k].shown);
+  if (!k) return;
+  S.hints--; S.hinted.push(k);
+  show(k); cells[k].el.classList.add('hinted');
+  updateHud();
+  afterReveal();
+}
+
+function levelDone() {
+  const n = S.lvl + 1;
+  const extra = S.bonus.length;
+  openCard(`<div class="big">⭐</div><h2>Level ${n} complete!</h2>
+    <div class="muted">${L.words.length} words${extra ? ` · ${extra} bonus` : ''}</div>
+    <button class="btn" id="nextBtn">Next level</button>`);
+  $('nextBtn').onclick = () => {
+    S.lvl++; S.found = []; S.bonus = []; S.hinted = [];
+    save(); closeCard(); busy = false; loadLevel();
+  };
+}
+
+function openCard(html) { $('card').innerHTML = html; $('ov').classList.add('show'); }
+function closeCard() { $('ov').classList.remove('show'); }
+$('ov').addEventListener('click', e => { if (e.target.id === 'ov' && !busy) closeCard(); });
+
+$('shuffleBtn').onclick = () => { if (!drawing) { shuffleOrder(); positionLetters(); } };
+$('hintBtn').onclick = useHint;
+$('bonusBtn').onclick = () => {
+  if (busy) return;
+  const list = S.bonus.length ? `<div class="chips">${S.bonus.map(w => `<span class="chip">${w}</span>`).join('')}</div>` : '<p class="muted" style="text-align:center">None yet on this level.</p>';
+  openCard(`<h2>Bonus words</h2>
+    <div class="muted">Real words that aren't in the puzzle. Every ${BONUS_PER_HINT} earns a free hint.</div>
+    ${list}<div class="muted">${L.bonus.length - S.bonus.length} more hiding in these letters</div>
+    <button class="btn" onclick="closeCard()">Back</button>`);
+};
+$('helpBtn').onclick = () => {
+  if (busy) return;
+  openCard(`<h2>How to play</h2>
+    <p>Swipe across the letters in the circle to spell a word, then let go. Correct words drop into the crossword.</p>
+    <p>Fill in every word to finish the level. Levels get longer as you go, from 4 letters up to 7.</p>
+    <p><b>Bonus words</b> are real words that aren't in the puzzle. Every ${BONUS_PER_HINT} you find earns a free hint.</p>
+    <p><b>Hint</b> reveals one letter. <b>Shuffle</b> rearranges the wheel, which often helps you spot new words.</p>
+    <p class="muted">No ads, no coins, no timers. Progress saves on this device.</p>
+    <button class="btn" onclick="closeCard()">Got it</button>
+    <button class="btn ghost" id="resetBtn">Start over from level 1</button>`);
+  $('resetBtn').onclick = () => {
+    openCard(`<h2>Start over?</h2><p style="text-align:center">This resets you to level 1 with 5 hints.</p>
+      <button class="btn danger" id="yesReset">Yes, start over</button>
+      <button class="btn ghost" onclick="closeCard()">Cancel</button>`);
+    $('yesReset').onclick = () => { S = { lvl: 0, found: [], bonus: [], hinted: [], hints: 5, meter: 0 }; save(); closeCard(); loadLevel(); };
+  };
+};
+
+window.addEventListener('resize', () => { if (L) layoutGrid(); });
+
+fetch('levels.json').then(r => r.json()).then(d => {
+  LEVELS = d;
+  loadLevel();
+  if (S.lvl === 0 && !S.found.length) $('helpBtn').click();
+}).catch(() => { $('lvl').textContent = 'Could not load levels'; });
+</script>
+</body>
+</html>
