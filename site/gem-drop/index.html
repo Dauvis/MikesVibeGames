@@ -15,7 +15,12 @@
     display:flex; flex-direction:column; align-items:center;
     padding:16px 12px 24px; touch-action:manipulation; user-select:none; -webkit-user-select:none;
   }
-  h1 { margin:4px 0 12px; font-size:26px; letter-spacing:.5px; font-weight:800;
+  header { width:min(94vw, 480px); display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; }
+  header::after { content:''; width:40px; } /* balances the home button so the title stays centered */
+  .iconbtn { width:40px; height:40px; border-radius:50%; background:var(--panel); color:var(--text);
+             display:flex; align-items:center; justify-content:center; flex:none; }
+  .iconbtn svg { width:20px; height:20px; }
+  h1 { margin:0; font-size:26px; letter-spacing:.5px; font-weight:800;
        background:linear-gradient(90deg,#ff7aa2,#ffd166,#7ee0a1,#74c0fc,#c792ea);
        -webkit-background-clip:text; background-clip:text; color:transparent; }
   .wrap { width:min(94vw, 480px); }
@@ -118,7 +123,10 @@
   </defs>
 </svg>
 
-<h1>Gem Drop</h1>
+<header>
+  <a class="iconbtn" id="homeBtn" href="../index.html" aria-label="All games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 9.5V20h5v-6h4v6h5V9.5"/></svg></a>
+  <h1>Gem Drop</h1>
+</header>
 <div class="wrap">
   <div class="modes">
     <button data-mode="classic">100 Moves</button>
@@ -661,6 +669,11 @@ document.querySelectorAll('.modes button').forEach(b => b.addEventListener('clic
   try { localStorage.setItem('gemdrop-mode', mode); } catch (e) {}
   startGame();
 }));
+
+// Games here aren't saved, so check before leaving one part-way through.
+document.getElementById('homeBtn').addEventListener('click', e => {
+  if (moves > 0 && !over && !confirm('Leave this game? It will not be saved.')) e.preventDefault();
+});
 
 startGame();
 </script>

@@ -19,7 +19,8 @@
              color:#fff; display:flex; align-items:center; justify-content:center; cursor:pointer; position:relative; }
   .iconbtn svg { width:22px; height:22px; }
   .iconbtn:active { transform:scale(.93); }
-  #lvl { font-weight:800; font-size:20px; letter-spacing:.5px; text-shadow:0 2px 6px rgba(0,0,0,.3); }
+  #lvl { flex:1; text-align:center; margin-right:22px; /* balances the two buttons on the left */
+         font-weight:800; font-size:20px; letter-spacing:.5px; text-shadow:0 2px 6px rgba(0,0,0,.3); }
   #bonusBtn { width:auto; padding:0 12px; border-radius:21px; gap:6px; font-weight:700; font-size:14px; }
   #bonusBtn.bump { animation: bump .5s; }
   @keyframes bump { 40% { transform:scale(1.25); background:rgba(255,214,102,.6); } }
@@ -82,6 +83,7 @@
 <body>
 <div id="app">
   <header>
+    <a class="iconbtn" id="homeBtn" href="../index.html" aria-label="All games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 9.5V20h5v-6h4v6h5V9.5"/></svg></a>
     <button class="iconbtn" id="helpBtn" aria-label="Menu">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
     </button>

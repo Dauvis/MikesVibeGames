@@ -14,8 +14,8 @@
   .iconbtn { width:40px; height:40px; border-radius:50%; border:0; background:#d7dde6; color:#1f2937; display:flex;
              align-items:center; justify-content:center; cursor:pointer; flex:none; }
   .iconbtn svg { width:20px; height:20px; }
-  #diffBtn { flex:1; border:0; background:none; font-size:18px; font-weight:800; color:#1f2937; cursor:pointer; }
-  #diffBtn span { display:block; font-size:12px; font-weight:600; color:#6b7280; }
+  #diffBtn { flex:1 0 auto; padding:0; border:0; background:none; font-size:18px; font-weight:800; color:#1f2937; cursor:pointer; }
+  #diffBtn span { display:block; white-space:nowrap; font-size:12px; font-weight:600; color:#6b7280; }
   .bar { display:flex; align-items:center; justify-content:space-between; margin:10px 0 8px; }
   .lcd { background:#1f2937; color:#ff5a4e; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-weight:800;
          font-size:22px; padding:4px 10px; border-radius:8px; min-width:74px; text-align:center; font-variant-numeric:tabular-nums; }
@@ -63,9 +63,10 @@
 <body>
 <div id="app">
   <header>
+    <a class="iconbtn" id="homeBtn" href="../index.html" aria-label="All games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 9.5V20h5v-6h4v6h5V9.5"/></svg></a>
     <button class="iconbtn" id="menuBtn" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
     <button id="diffBtn">Easy<span>tap to change</span></button>
-    <div style="width:40px"></div>
+    <div style="flex:0 1 88px"></div>
   </header>
   <div class="bar">
     <div class="lcd" id="left">010</div>
@@ -321,6 +322,10 @@ const release = () => {
 board.addEventListener('pointerup', release);
 board.addEventListener('pointercancel', () => { if (press) { clearTimeout(press.timer); els[press.i].classList.remove('press'); press = null; } });
 
+// Games here aren't saved, so check before leaving one part-way through.
+document.getElementById('homeBtn').addEventListener('click', e => {
+  if (started && !over && !confirm('Leave this game? It will not be saved.')) e.preventDefault();
+});
 $('digMode').onclick = () => { flagMode = false; $('digMode').classList.add('on'); $('flagMode').classList.remove('on'); };
 $('flagMode').onclick = () => { flagMode = true; $('flagMode').classList.add('on'); $('digMode').classList.remove('on'); };
 $('face').onclick = newGame;

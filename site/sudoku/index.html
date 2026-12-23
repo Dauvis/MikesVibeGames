@@ -16,7 +16,7 @@
   .iconbtn svg { width:20px; height:20px; }
   #diffBtn { border:0; background:none; font-size:18px; font-weight:800; color:#1f2937; cursor:pointer; padding:6px 10px; border-radius:10px; }
   #diffBtn span { font-size:12px; color:#6b7280; font-weight:600; display:block; }
-  #timer { font-variant-numeric:tabular-nums; font-weight:700; color:#4b5563; min-width:52px; text-align:right; }
+  #timer { font-variant-numeric:tabular-nums; font-weight:700; color:#4b5563; min-width:88px; text-align:right; }
   #board { width:100%; aspect-ratio:1; display:grid; grid-template-columns:repeat(9,1fr); grid-template-rows:repeat(9,1fr);
            background:#fff; border:2.5px solid #1f2937; border-radius:6px; overflow:hidden; }
   .c { position:relative; display:flex; align-items:center; justify-content:center; border-right:1px solid #cfd5e2;
@@ -76,6 +76,7 @@
 <body>
 <div id="app">
   <header>
+    <a class="iconbtn" id="homeBtn" href="../index.html" aria-label="All games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 9.5V20h5v-6h4v6h5V9.5"/></svg></a>
     <button class="iconbtn" id="menuBtn" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
     <button id="diffBtn">Easy<span>New game</span></button>
     <div id="timer">0:00</div>
