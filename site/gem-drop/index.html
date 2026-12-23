@@ -402,6 +402,29 @@ function newBoard() {
   });
 }
 
+// Out of moves: replace the ordinary gems, leaving every power-up where it is.
+function reshuffle() {
+  const old = grid.flat().filter(t => !t.sp);
+  do {
+    for (const t of old) grid[t.r][t.c] = { t: rnd(), sp: null };
+    // Reroll ordinary gems caught in a ready-made match until none are left.
+    let groups;
+    while ((groups = findGroups()).length) {
+      for (const g of groups) for (const k of g.cells) {
+        const t = grid[R(k)][C(k)];
+        if (!t.sp) t.t = rnd();
+      }
+    }
+  } while (!findMove());
+  const fresh = old.map(({ el, r, c }) => {
+    el.remove();
+    return grid[r][c] = makeTile(grid[r][c].t, r, c, r - N);
+  });
+  requestAnimationFrame(() => {
+    for (const t of fresh) { t.el.classList.add('fall'); place(t, t.r, t.c); }
+  });
+}
+
 function clearMarks() {
   sel = null;
   board.querySelectorAll('.sel,.hint').forEach(e => e.classList.remove('sel', 'hint'));
@@ -552,7 +575,7 @@ async function resolve(first) {
   if (!findMove()) {
     popup('No moves, reshuffling', '#ffd166');
     await sleep(800);
-    newBoard();
+    reshuffle();
     await sleep(500);
   }
 }
